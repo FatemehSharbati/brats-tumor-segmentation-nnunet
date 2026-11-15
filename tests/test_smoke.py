@@ -152,6 +152,17 @@ def test_evaluate_cli_missing_target(tmp_path):
         main(["--pred-dir", str(pred_dir), "--target-dir", str(target_dir)])
 
 
+def test_evaluate_cli_empty_pred_dir(tmp_path):
+    """An empty prediction folder fails with a clear error, not an empty report."""
+    from src.evaluate import main
+    pred_dir = tmp_path / "pred"
+    target_dir = tmp_path / "gt"
+    pred_dir.mkdir()
+    target_dir.mkdir()
+    with pytest.raises(SystemExit, match="no NIfTI files found"):
+        main(["--pred-dir", str(pred_dir), "--target-dir", str(target_dir)])
+
+
 def test_converter(tmp_path):
     import nibabel as nib
     root = tmp_path / "BraTS"
