@@ -27,6 +27,12 @@ def region_mask(seg, region):
 def dice_score(pred, target):
     pred = np.asarray(pred, dtype=bool)
     target = np.asarray(target, dtype=bool)
+    if pred.shape != target.shape:
+        raise ValueError(
+            f"shape mismatch: {pred.shape} vs {target.shape} — Dice needs "
+            "identical shapes; without this check numpy would silently "
+            "broadcast compatible shapes and return a wrong score"
+        )
     inter = np.logical_and(pred, target).sum()
     denom = pred.sum() + target.sum()
     if denom == 0:

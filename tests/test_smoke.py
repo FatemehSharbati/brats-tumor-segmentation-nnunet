@@ -55,6 +55,17 @@ def test_dice_score_edge_cases():
     assert scores == {"WT": 1.0, "TC": 1.0, "ET": 1.0}, scores
 
 
+def test_dice_score_shape_mismatch():
+    """Mismatched shapes must fail loudly — numpy would otherwise broadcast
+    compatible shapes (e.g. (6,6,6) vs (6,6,1)) and return a wrong Dice."""
+    a = np.ones((6, 6, 6), dtype=np.int16)
+    b = np.ones((6, 6, 1), dtype=np.int16)
+    with pytest.raises(ValueError, match="shape mismatch"):
+        dice_score(a, b)
+    with pytest.raises(ValueError, match="shape mismatch"):
+        brats_scores(a, b)
+
+
 def test_region_mask_unknown_region():
     try:
         region_mask(np.zeros((4, 4, 4), dtype=np.int16), "XX")
