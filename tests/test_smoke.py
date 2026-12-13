@@ -135,6 +135,20 @@ def test_converter_empty_root(tmp_path):
         convert(str(root), str(tmp_path / "nnraw"))
 
 
+def test_converter_all_cases_incomplete(tmp_path):
+    """If every case is skipped, fail instead of writing numTraining=0."""
+    from src.brats_to_nnunet import convert
+    root = tmp_path / "BraTS"
+    case = root / "BraTS2021_00000"
+    case.mkdir(parents=True)
+    # only t1 present — modalities and seg missing
+    nib.save(nib.Nifti1Image(np.zeros((8, 8, 8), np.float32), np.eye(4)),
+             str(case / "BraTS2021_00000_t1.nii.gz"))
+    with pytest.raises(SystemExit, match="no complete cases"):
+        convert(str(root), str(tmp_path / "nnraw"))
+    assert not (tmp_path / "nnraw" / "dataset.json").exists()
+
+
 def test_evaluate_cli(tmp_path, capsys):
     """The CLI pairs predictions/targets by filename and prints a report."""
     from src.evaluate import main

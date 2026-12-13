@@ -45,6 +45,16 @@ def convert(brats_root, out_dir, dataset_id=500, dataset_name="BraTS2021"):
         shutil.copy(seg, labels_tr / f"{case_id}.nii.gz")
         n_ok += 1
 
+    if n_ok == 0:
+        # Every case was skipped: writing dataset.json with numTraining=0
+        # would only surface later as an obscure nnU-Net failure. Fail here,
+        # where the cause (wrong layout / missing files) is still obvious.
+        raise SystemExit(
+            f"no complete cases in {brats_root}: all {len(case_dirs)} "
+            "case(s) are missing modality or seg files — check the BraTS "
+            "layout (<case>/<case>_t1.nii.gz, ..., <case>_seg.nii.gz)"
+        )
+
     dataset_json = {
         "channel_names": {str(i): m for i, m in enumerate(MODALITIES)},
         "labels": {"background": 0, "NCR": 1, "ED": 2, "ET": 4},
