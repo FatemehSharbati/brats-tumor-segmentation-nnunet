@@ -32,7 +32,7 @@ def convert(brats_root, out_dir, dataset_id=500, dataset_name="BraTS2021"):
     if not case_dirs:
         raise SystemExit(f"no case directories found in {brats_root}")
 
-    n_ok = 0
+    complete = []
     for case_dir in case_dirs:
         case_id = case_dir.name  # e.g. BraTS2021_00000
         mods = [case_dir / f"{case_id}_{m}.nii.gz" for m in MODALITIES]
@@ -40,11 +40,9 @@ def convert(brats_root, out_dir, dataset_id=500, dataset_name="BraTS2021"):
         if not all(p.exists() for p in mods) or not seg.exists():
             print(f"  skip {case_id}: missing files")
             continue
-        for i, p in enumerate(mods):
-            shutil.copy(p, images_tr / f"{case_id}_{i:04d}.nii.gz")
-        shutil.copy(seg, labels_tr / f"{case_id}.nii.gz")
-        n_ok += 1
+        complete.append((case_id, mods, seg))
 
+    n_ok = len(complete)
     if n_ok == 0:
         # Every case was skipped: writing dataset.json with numTraining=0
         # would only surface later as an obscure nnU-Net failure. Fail here,
@@ -54,6 +52,32 @@ def convert(brats_root, out_dir, dataset_id=500, dataset_name="BraTS2021"):
             "case(s) are missing modality or seg files — check the BraTS "
             "layout (<case>/<case>_t1.nii.gz, ..., <case>_seg.nii.gz)"
         )
+
+    # Re-running into a previous output dir must not leave stale cases
+    # behind: nnU-Net would train on files dataset.json does not count
+    # (numTraining would no longer match imagesTr/labelsTr on disk).
+    planned = {
+        images_tr: {f"{case_id}_{i:04d}.nii.gz"
+                    for case_id, _, _ in complete
+                    for i in range(len(MODALITIES))},
+        labels_tr: {f"{case_id}.nii.gz" for case_id, _, _ in complete},
+    }
+    stale = sorted(
+        str(p) for directory, names in planned.items()
+        for p in directory.glob("*.nii.gz") if p.name not in names
+    )
+    if stale:
+        raise SystemExit(
+            f"{out_dir} already contains {len(stale)} file(s) from a "
+            f"previous conversion that this run would not produce "
+            f"(e.g. {stale[0]}) — remove them or convert into a fresh "
+            "output directory so numTraining matches the files on disk"
+        )
+
+    for case_id, mods, seg in complete:
+        for i, p in enumerate(mods):
+            shutil.copy(p, images_tr / f"{case_id}_{i:04d}.nii.gz")
+        shutil.copy(seg, labels_tr / f"{case_id}.nii.gz")
 
     dataset_json = {
         "channel_names": {str(i): m for i, m in enumerate(MODALITIES)},

@@ -147,6 +147,29 @@ def test_converter_skips_incomplete_cases(tmp_path, capsys):
     assert len(list((tmp_path / "nnraw" / "labelsTr").glob("*.nii.gz"))) == 1
 
 
+def test_converter_refuses_stale_output_files(tmp_path):
+    """Re-converting into a dir with leftover cases must fail loudly.
+
+    Otherwise imagesTr/labelsTr keep cases dataset.json does not count
+    in numTraining, and nnU-Net trains on data the metadata disowns.
+    Re-running the identical conversion stays fine (same file names).
+    """
+    root = tmp_path / "BraTS"
+    case = root / "BraTS2021_00000"
+    case.mkdir(parents=True)
+    for m in ["t1", "t1ce", "t2", "flair", "seg"]:
+        nib.save(nib.Nifti1Image(np.zeros((8, 8, 8), np.float32), np.eye(4)),
+                 str(case / f"BraTS2021_00000_{m}.nii.gz"))
+    from src.brats_to_nnunet import convert
+    out = tmp_path / "nnraw"
+    assert convert(str(root), str(out)) == 1
+    assert convert(str(root), str(out)) == 1  # identical re-run is fine
+    nib.save(nib.Nifti1Image(np.zeros((8, 8, 8), np.int16), np.eye(4)),
+             str(out / "labelsTr" / "BraTS2021_99999.nii.gz"))
+    with pytest.raises(SystemExit, match="previous conversion"):
+        convert(str(root), str(out))
+
+
 def test_converter_empty_root(tmp_path):
     """An empty BraTS root fails with a clear error instead of writing junk."""
     from src.brats_to_nnunet import convert
