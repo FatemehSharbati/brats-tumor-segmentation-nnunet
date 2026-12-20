@@ -66,6 +66,27 @@ def test_dice_score_shape_mismatch():
         brats_scores(a, b)
 
 
+def test_brats_scores_rejects_non_brats_labels():
+    """Labels outside {0,1,2,4} must fail, not read as background.
+
+    Label 3 is the realistic case: a 5-channel model's argmax can emit
+    it, and BraTS does not define it — scoring it as background would
+    report a perfect Dice against an empty target.
+    """
+    empty = np.zeros((6, 6, 6), dtype=np.int16)
+    bad_pred = empty.copy()
+    bad_pred[:3] = 3
+    with pytest.raises(ValueError, match="outside the BraTS label set"):
+        brats_scores(bad_pred, empty)
+    bad_target = empty.copy()
+    bad_target[:3] = -1
+    with pytest.raises(ValueError, match="outside the BraTS label set"):
+        brats_scores(empty, bad_target)
+    # float-stored NIfTI labels (1.0/4.0) are still valid BraTS labels
+    seg = _seg().astype(np.float32)
+    assert brats_scores(seg, seg) == {"WT": 1.0, "TC": 1.0, "ET": 1.0}
+
+
 def test_region_mask_unknown_region():
     try:
         region_mask(np.zeros((4, 4, 4), dtype=np.int16), "XX")

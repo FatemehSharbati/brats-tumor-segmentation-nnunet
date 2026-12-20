@@ -15,6 +15,20 @@ REGIONS = {
     "ET": (4,),
 }
 
+VALID_LABELS = (0, 1, 2, 4)
+
+
+def _validate_labels(seg, name):
+    invalid = [v for v in np.unique(np.asarray(seg))
+               if v not in VALID_LABELS]
+    if invalid:
+        raise ValueError(
+            f"{name} contains label(s) {invalid} outside the BraTS label "
+            f"set {list(VALID_LABELS)} — region masks would silently treat "
+            "them as background and inflate the Dice (e.g. a 5-channel "
+            "argmax can emit label 3, which BraTS does not define)"
+        )
+
 
 def region_mask(seg, region):
     seg = np.asarray(seg)
@@ -42,6 +56,8 @@ def dice_score(pred, target):
 
 def brats_scores(pred_seg, target_seg):
     """Dice for WT, TC, ET. Returns dict."""
+    _validate_labels(pred_seg, "prediction")
+    _validate_labels(target_seg, "target")
     return {
         region: dice_score(region_mask(pred_seg, region), region_mask(target_seg, region))
         for region in REGIONS
